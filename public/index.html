@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clex</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233b3bff'/%3E%3Crect x='40' y='16' width='8' height='32' fill='white'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f6;--surface:#fff;--ink:#12141f;--mute:#6b6f85;--line:#d9dce8;--ac:#3b3bff;--on-ac:#fff;--code:#12141f;--code-tx:#e8eaff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1119;--surface:#181b27;--ink:#eceef8;--mute:#8d92aa;--line:#272b3c;--ac:#6b6bff;--code:#0a0b11}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.6 "DM Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;justify-content:center}
+main{width:100%;max-width:760px;height:100dvh;display:flex;flex-direction:column;padding:0 20px}
+#chat{flex:1;overflow-y:auto;padding:28px 0 12px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin}
+.hero{margin:auto 0;padding-bottom:6vh}
+.hero h1{font:800 clamp(88px,26vw,200px)/.85 "Bricolage Grotesque",sans-serif;letter-spacing:-.05em}
+.hero h1 i{display:inline-block;width:.09em;height:.72em;background:var(--ac);margin-left:.06em;border-radius:.02em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.hero p{margin:20px 0 22px;font-size:18px;color:var(--mute);max-width:34ch}
+.ideas{display:flex;flex-wrap:wrap;gap:8px}
+.ideas button{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;transition:border-color .15s,transform .15s}
+.ideas button:hover{border-color:var(--ac);transform:translateY(-1px)}
+.m{max-width:90%;padding:12px 16px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--ac);color:var(--on-ac);border-bottom-right-radius:4px}
+.a{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.a code{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);padding:2px 6px;border-radius:5px}
+.a pre{margin:10px 0 2px;background:var(--code);color:var(--code-tx);padding:14px;border-radius:10px;overflow-x:auto;white-space:pre}
+.a pre code{background:none;padding:0;color:inherit}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--ac);animation:pulse 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes pulse{50%{opacity:.25;transform:translateY(-3px)}}
+form{display:flex;gap:10px;align-items:flex-end;margin:8px 0 14px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+form:focus-within{border-color:var(--ac)}
+textarea{flex:1;resize:none;border:0;outline:0;background:none;font:inherit;color:var(--ink);padding:8px 10px;max-height:160px}
+textarea::placeholder{color:var(--mute)}
+button.send{border:0;background:var(--ac);color:var(--on-ac);width:42px;height:42px;border-radius:12px;font-size:20px;cursor:pointer}
+button.send:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div id="chat">
+    <section class="hero">
+      <h1>clex<i></i></h1>
+      <p>Ask anything. Clex answers as fast as you can read.</p>
+      <div class="ideas">
+        <button>Explain recursion like I'm 12</button>
+        <button>Plan my study week for exams</button>
+        <button>Write a Python script to rename files</button>
+      </div>
+    </section>
+  </div>
+  <form id="f">
+    <textarea id="in" rows="1" placeholder="Message Clex" aria-label="Message Clex"></textarea>
+    <button class="send" id="go" aria-label="Send message">↑</button>
+  </form>
+</main>
+<script>
+const chat = document.getElementById("chat"), inp = document.getElementById("in"), go = document.getElementById("go");
+const hist = [];
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const md = s => esc(s)
+  .replace(/```\w*\n?([\s\S]*?)(```|$)/g, "<pre><code>$1</code></pre>")
+  .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+  .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+const down = () => (chat.scrollTop = chat.scrollHeight);
+
+function add(cls, html) {
+  const d = document.createElement("div");
+  d.className = "m " + cls; d.innerHTML = html;
+  chat.append(d); down(); return d;
+}
+
+async function send(text) {
+  text = (text || inp.value).trim();
+  if (!text || go.disabled) return;
+  document.querySelector(".hero")?.remove();
+  inp.value = ""; inp.style.height = "auto"; go.disabled = true;
+  hist.push({ role: "user", content: text });
+  add("u", esc(text));
+  const bot = add("a", '<span class="dots"><i></i><i></i><i></i></span>');
+  let full = "";
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: hist })
+    });
+    if (!r.ok) throw new Error((await r.text()).slice(0, 300));
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const l of lines) {
+        if (!l.startsWith("data: ") || l.includes("[DONE]")) continue;
+        try { full += JSON.parse(l.slice(6)).choices[0].delta.content || ""; bot.innerHTML = md(full); down(); } catch {}
+      }
+    }
+    hist.push({ role: "assistant", content: full });
+  } catch (e) {
+    bot.textContent = "Clex ran into an error: " + (e.message || "unknown") + "\n\nCheck GROQ_API_KEY in Vercel, then redeploy.";
+    hist.pop();
+  }
+  go.disabled = false; inp.focus();
+}
+
+document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); send(); });
+inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+inp.addEventListener("input", () => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; });
+document.querySelectorAll(".ideas button").forEach(b => b.onclick = () => send(b.textContent));
+</script>
+</body>
+</html>
